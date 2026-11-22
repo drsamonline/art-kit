@@ -92,6 +92,12 @@ walk.at(0.3);                                           // the frame for that mo
 
 Everything here is **reimplemented from published technique**; permissive reference projects are named only in comments, and **no code is copied**. In the survey behind this kit: Aseprite is not open source (learn, never copy); Data-Pixels and pixel8 carry **no licence**; six tools are copyleft — none of their code is used. The permissive references (piskel, Pixelorama, PixelCraft, poxi, and the isometric mapping from isometric-contributions) are cited as ideas.
 
+## Assets
+
+Every binary asset in this repository is declared in `ASSETS.json` with a source and a
+licence, and `node tools/check-assets.mjs` — run in CI — fails on an undeclared file, a
+missing source, or a copyleft licence this licence cannot carry.
+
 ## Tests
 
 ```
