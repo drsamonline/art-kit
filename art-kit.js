@@ -16,7 +16,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var Art = { version: "1.1.0" };
+  var Art = { version: "1.2.0" };
 
   function parseHex(s) {
     s = String(s).trim().replace(/^#/, "");
@@ -374,6 +374,33 @@
         }
         return out;
       },
+      /* 8-bit blob masks -> the 47-shape index (0..46), or -1 for an empty tile.
+         `corners: false` gives the plain 16-shape mask instead. */
+      autotile8: function (o) {
+        var match = (o && o.match) || function (a, b) { return a === b && a >= 0; };
+        var corners = !(o && o.corners === false);
+        var out = new Array(w * h);
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            var v = api.get(x, y);
+            if (v < 0) { out[y * w + x] = -1; continue; }
+            var n = match(v, api.get(x, y - 1));
+            var e = match(v, api.get(x + 1, y));
+            var s2 = match(v, api.get(x, y + 1));
+            var w2 = match(v, api.get(x - 1, y));
+            var mask = (n ? 1 : 0) | (e ? 2 : 0) | (s2 ? 4 : 0) | (w2 ? 8 : 0);
+            if (corners) {
+              /* a corner needs both its sides — see the blob note below */
+              if (n && e && match(v, api.get(x + 1, y - 1))) mask |= 16;
+              if (s2 && e && match(v, api.get(x + 1, y + 1))) mask |= 32;
+              if (s2 && w2 && match(v, api.get(x - 1, y + 1))) mask |= 64;
+              if (n && w2 && match(v, api.get(x - 1, y - 1))) mask |= 128;
+            }
+            out[y * w + x] = Art.blobIndex(mask);
+          }
+        }
+        return out;
+      },
       toCanvas: function (tiles, target) {
         var out = target || Art.canvas(w * api.tileW, h * api.tileH,
           (tiles[0] && tiles[0].palette) || Art.palette(["000000"]));
@@ -394,6 +421,45 @@
     };
     return api;
   };
+
+  /* ------------------------------------------------------------ blob autotiling */
+  /* The 4-bit mask answers "which of my four sides touch me". A tileset with
+     corners needs the other four answers, because rounding a corner off is what
+     separates a wall from a row of squares.
+
+     Two rules, each one a map that rendered wrong:
+
+     1. A CORNER COUNTS ONLY WHEN BOTH ITS SIDES DO. With a diagonal spur — the
+        tile at NE filled, N and E empty — the corner bit on its own describes a
+        shape no 47-tile set contains, so the renderer picks whatever tile 48
+        wraps to (or nothing). The corner rule drops the bit and the wall stays a
+        wall.
+     2. THERE ARE EXACTLY 47 SHAPES. Not 256 and not 16: every mask that survives
+        the corner rule is one of 47, so a set can be drawn in that order and the
+        index is enough to find it. `blobIndex` numbers them by mask value, which
+        is a stable order but NOT Tiled's Wang order — `blobMasks` is exported so
+        a set authored elsewhere is remapped rather than guessed at.
+
+     Bits: N=1, E=2, S=4, W=8, NE=16, SE=32, SW=64, NW=128. */
+  Art.blobLegal = function (mask) {
+    mask = mask | 0;
+    if ((mask & 16) && !((mask & 1) && (mask & 2))) return false;   // NE needs N and E
+    if ((mask & 32) && !((mask & 4) && (mask & 2))) return false;   // SE needs S and E
+    if ((mask & 64) && !((mask & 4) && (mask & 8))) return false;   // SW needs S and W
+    if ((mask & 128) && !((mask & 1) && (mask & 8))) return false;  // NW needs N and W
+    return true;
+  };
+
+  (function () {
+    var masks = [], lookup = new Int16Array(256), i;
+    lookup.fill(-1);
+    for (i = 0; i < 256; i++) {
+      if (Art.blobLegal(i)) { lookup[i] = masks.length; masks.push(i); }
+    }
+    /* The 47 shapes, ascending by mask: 0 is an island, 255 is solid ground. */
+    Art.blobMasks = masks;
+    Art.blobIndex = function (mask) { return lookup[(mask | 0) & 255]; };
+  })();
 
   /* ------------------------------------------------------------ animation */
   /* A timeline over frames. at(t) is a PURE function of time, so an animation

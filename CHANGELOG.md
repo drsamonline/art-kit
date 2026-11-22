@@ -1,3 +1,27 @@
+## [1.2.0] — 2026-11-22
+
+**Blob autotiling.** `tilemap.autotile()` answered "which of my four sides touch me",
+which draws a wall as a row of squares. A set with rounded corners needs the four
+diagonals as well, and two rules decide them:
+
+- **A corner counts only when both its sides do.** A diagonal spur — NE filled, N and E
+  empty — would otherwise set a corner bit that describes a shape no blob set contains,
+  and the renderer picks whatever tile 48 wraps to.
+- **There are exactly 47 shapes.** Every mask that survives the corner rule is one of 47.
+  `Art.blobIndex(mask)` numbers them by mask value (`0` an island, `46` solid ground) —
+  a stable order, but **not** Tiled's Wang order, so `Art.blobMasks` is exported for
+  remapping rather than guessing.
+
+### Added
+- `tilemap.autotile8({ match, corners })` — one blob index per tile, `-1` for an empty tile.
+- `Art.blobLegal(mask)`, `Art.blobIndex(mask)`, `Art.blobMasks`.
+
+### Verified
+- 11 new assertions, **97 total, 0 failed**: 47 shapes and no more; island `0`, solid
+  `46`; a corner alone refused; every legal mask mapped to its own index; the middle of a
+  solid block; a top-left corner tile keeping its SE bit; `corners: false`; an empty tile
+  `-1`; and a diagonal spur that must not invent a corner.
+
 ## [1.1.0]
 
 The three capabilities the kit's spec named and 1.0.0 did not have: **tilemaps**, a

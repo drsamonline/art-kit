@@ -32,11 +32,32 @@ Both, from one kit.
 | `dither` | ordered (Bayer) and Floyd–Steinberg |
 | `quantize` | median-cut to N colours, so a photo becomes pixel art |
 | `spriteSheet` / `sliceSprite` | a sheet + JSON atlas, with a slicing round-trip |
-| `tilemap` | a grid of tile ids (`-1` = no tile, so tile `0` stays legal): `get`/`set`, pixel→tile by **floor**, `fillRect`, a capped iterative `floodFill`, 4-bit `autotile` masks, and `toCanvas(tiles)` |
+| `tilemap` | a grid of tile ids (`-1` = no tile, so tile `0` stays legal): `get`/`set`, pixel→tile by **floor**, `fillRect`, a capped iterative `floodFill`, 4-bit `autotile` masks, 8-bit `autotile8` blob indices, and `toCanvas(tiles)` |
 | `anim` | a timeline over frames: `at(t)` is a **pure function of time**, `pingpong` without repeated endpoints, `fps 0` frozen instead of `NaN` |
 | `generate` | a **seeded** sprite generator (`Art.rng`, mulberry32) that is mirror-symmetric by construction, never empty, and rebuilds an asset folder from one number (`generateSet`) |
 | `iso` | the cartesian ↔ isometric coordinate mapping |
 | `sketch` | a setup-once / draw-every-frame loop |
+
+## Blob autotiling *(1.2.0)*
+
+The 4-bit mask answers "which of my four sides touch me". A tileset with rounded
+corners needs the other four answers, and two rules decide them:
+
+- **A corner counts only when both its sides do.** With a diagonal spur — the tile at
+  NE filled, N and E empty — the corner bit alone describes a shape no blob set
+  contains, and the renderer picks whatever tile 48 wraps to.
+- **There are exactly 47 shapes.** Not 256, not 16. Every mask that survives the corner
+  rule is one of 47, and `Art.blobIndex` numbers them by mask value: `0` is an island,
+  `46` is solid ground. That is a stable order but **not** Tiled's Wang order —
+  `Art.blobMasks` is exported so a set authored elsewhere is remapped, not guessed at.
+
+```js
+var shapes = Art.blobMasks;              // the 47 masks, ascending
+Art.blobIndex(255);                      // 46 — solid ground
+Art.blobIndex(16);                       // -1 — a corner with no sides is not a shape
+var idx = map.autotile8();               // 0..46 per tile, -1 for empty
+var side = map.autotile8({ corners: false });   // the plain 16-shape mask
+```
 
 ## Usage
 
@@ -59,6 +80,7 @@ var sheet = Art.spriteSheet([frame0, frame1]);          // sheet + atlas
 var map = Art.tilemap({ w: 20, h: 12, tileW: 16, tileH: 16 });
 map.floodFill(0, 0, 1);                                 // lay a floor
 var walls = map.autotile();                             // N=1 E=2 S=4 W=8 per tile
+var blob  = map.autotile8();                            // 0..46 — one of the 47 blob shapes
 var level = map.toCanvas(tileCanvases);                 // compose it into one canvas
 
 var hero = Art.generate({ seed: 2026, w: 16, h: 16, density: 0.8 });
@@ -74,10 +96,12 @@ Everything here is **reimplemented from published technique**; permissive refere
 
 ```
 node test-node.js
-86 passed, 0 failed
+97 passed, 0 failed
 ```
 
 Covers the spec's required cases — a **nearest-neighbour scaling** case, a **dithering pattern** case, a **median-cut** case with a known input, a **sprite-sheet export round-trip**, a **tilemap** case (floor, flood-fill bounds, autotile masks), a **timeline** case (pure `at(t)`, pingpong without repeated endpoints) and a **procedural sprite** case (same seed, same sprite; mirror symmetry; never empty) — plus the palette, every draw op, the bounded delta undo stack, the isometric mapping and the sketch loop. All headless.
+
+1.2.0 adds the blob set: exactly 47 legal shapes, a corner that needs both its sides, every legal mask mapped to its own index, a solid block's middle, a top-left corner tile keeping its SE bit, `corners: false`, and a diagonal spur that must not invent a corner.
 
 The 1.1.0 additions were **mutation-tested ten ways** and all ten are caught by an assertion (floor→truncate in `at`, a flood fill that re-fills, swapped E/W autotile bits, `toCanvas` ignoring the tile id, pingpong repeating its endpoints, rounded instead of floored time, mirroring only on even widths, dropping the non-empty guarantee, ignoring the body shape, and `Art.version` drifting from `VERSION`).
 

@@ -238,6 +238,37 @@ ok("compose: two generated sprites sheet and slice back",
 var timeline = Art.anim([gen, gen], { fps: 8 });
 ok("compose: an animation over generated frames has a duration", timeline.duration() === 0.25);
 
+/* ---- blob autotiling (1.2.0) ---- */
+ok("blob: the corner rule leaves exactly 47 shapes", Art.blobMasks.length === 47);
+ok("blob: an island is index 0 and solid ground is 46",
+   Art.blobIndex(0) === 0 && Art.blobIndex(255) === 46);
+ok("blob: a corner with no sides is not a shape", Art.blobLegal(16) === false && Art.blobIndex(16) === -1);
+ok("blob: a corner with both sides is a shape", Art.blobLegal(1 | 2 | 16) === true);
+ok("blob: every legal mask gets its own index, 0..46", (function () {
+  var seen = {}, i, k;
+  for (i = 0; i < 256; i++) {
+    if (!Art.blobLegal(i)) { if (Art.blobIndex(i) !== -1) return false; continue; }
+    k = Art.blobIndex(i);
+    if (!(k >= 0 && k <= 46) || seen[k]) return false;
+    seen[k] = 1;
+  }
+  return Object.keys(seen).length === 47;
+})());
+
+var blobMap = Art.tilemap({ w: 3, h: 3, tileW: 16, tileH: 16 });
+blobMap.fillRect(0, 0, 3, 3, 1);
+var blob = blobMap.autotile8();
+ok("blob: the middle of a solid block is 46", blob[4] === 46);
+ok("blob: a top-left corner tile keeps its SE corner", blob[0] === Art.blobIndex(2 | 4 | 32));
+var sideOnly = blobMap.autotile8({ corners: false });
+ok("blob: corners:false gives the plain 4-bit mask", sideOnly[0] === Art.blobIndex(2 | 4) && sideOnly[4] === Art.blobIndex(15));
+
+var spur = Art.tilemap({ w: 3, h: 3, tileW: 16, tileH: 16 });
+spur.set(0, 0, 1);
+spur.set(1, 1, 1);
+ok("blob: a diagonal spur does not invent a corner", spur.autotile8()[0] === Art.blobIndex(0));
+ok("blob: an empty tile is -1", spur.autotile8()[8] === -1);
+
 /* ---- version drift ---- */
 var fs = require("fs");
 var versionFile = fs.readFileSync(require("path").join(__dirname, "VERSION"), "utf8").trim();

@@ -1,6 +1,6 @@
 # art-kit — API reference
 
-**Version 1.1.0.** <div align="center">
+**Version 1.2.0.** <div align="center">
 
 Generated from the source in this repository: every name, argument and
 note below is read out of the kit file, so it cannot describe a function
@@ -12,7 +12,7 @@ Art.palette(...)
 // or: const Art = require('./art-kit.js')
 ```
 
-## The surface (17 entries)
+## The surface (20 entries)
 
 | Name | Arguments | What it does |
 |---|---|---|
@@ -27,6 +27,9 @@ Art.palette(...)
 | `Art.sliceSprite` | `(sheet, frame)` | — |
 | `Art.tilemap` | `(opts)` | — |
 | `Art.anim` | `(frames, opts)` | — |
+| `Art.blobLegal` | `(mask)` | is this 8-bit mask one of the 47 blob shapes? |
+| `Art.blobIndex` | `(mask)` | mask → 0..46, or -1 when it is not a legal shape |
+| `Art.blobMasks` | — | the 47 legal masks, ascending by mask value (0 = island, 255 = solid) |
 | `Art.rng` | `(seed)` | — |
 | `Art.generate` | `(opts)` | — |
 | `Art.generateSet` | `(seed, n, opts)` | — |
