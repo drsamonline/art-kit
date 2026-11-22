@@ -1,3 +1,30 @@
+## [1.3.0] — 2026-11-22
+
+**Palettes as data.** One documented set, and a generator for the rest.
+
+- `Art.palettes.pico8` + `Art.palette.named("pico8")` — PICO-8's 16 base colours in
+  index order, with their names, as documented by the PICO-8 wiki. A 16-colour
+  constraint is the most useful discipline in pixel art, and every other palette this
+  kit could ship would be a copy of somebody's PNG — which is what
+  `tools/check-assets.mjs` exists to stop.
+- `Art.palette.ramp(from, to, steps, { hueShift, satBoost })` — the technique behind
+  every palette that reads well: not 16 unrelated colours but four ramps of four, with
+  the hue drifting as they lighten.
+- `Art.palette.ramps(specs, opts)` — several ramps flattened into one palette.
+
+### The rules
+- the ends are **exactly** the colours passed (interpolating and rounding lands one off);
+- one step is a colour, never an empty list (an empty palette makes `nearest()` return
+  `-1` and every draw op no-ops);
+- the hue takes the **short way** round (red → magenta is 60° backwards, not 300°
+  forwards through green);
+- a **grey ramp stays grey** — grey has no hue, and interpolating one invents a tint;
+- `hueShift` moves the middle only, so the classic warm-highlight / cool-shadow drift
+  never touches either end.
+
+### Verified
+- 13 new assertions, **110 total, 0 failed**.
+
 ## [1.2.0] — 2026-11-22
 
 **Blob autotiling.** `tilemap.autotile()` answered "which of my four sides touch me",

@@ -25,7 +25,7 @@ Both, from one kit.
 
 | | |
 |---|---|
-| `palette` | an indexed palette from a Lospec-style list, with `swap`, `cycle` and `nearest` |
+| `palette` | an indexed palette from a Lospec-style list, with `swap`, `cycle` and `nearest`; plus `palette.named("pico8")` and `palette.ramp(from, to, steps)` — build a palette instead of copying one |
 | `canvas` | an indexed pixel buffer: `set`, `line`, `rect`, `ellipse`, `fill`, `mirror` |
 | `scale` | nearest-neighbour upscaling (never smooths) |
 | `history` | a bounded undo/redo stack that stores **deltas, not whole frames** |
@@ -37,6 +37,40 @@ Both, from one kit.
 | `generate` | a **seeded** sprite generator (`Art.rng`, mulberry32) that is mirror-symmetric by construction, never empty, and rebuilds an asset folder from one number (`generateSet`) |
 | `iso` | the cartesian ↔ isometric coordinate mapping |
 | `sketch` | a setup-once / draw-every-frame loop |
+
+## Palettes as data *(1.3.0)*
+
+Two halves, and the second is the point.
+
+**One named set** — PICO-8's 16 base colours in index order, as the PICO-8 wiki lists
+them. It is here because a 16-colour constraint is the most useful discipline in pixel
+art, and because every *other* palette this kit could ship would be a copy of somebody's
+PNG — which is what `tools/check-assets.mjs` exists to stop.
+
+**A ramp generator** — because a palette that reads well is not 16 unrelated colours, it
+is four ramps of four with the hue drifting as they lighten. That technique is the one
+thing every good palette in the wild shares, and generating it keeps the palette yours:
+
+```js
+var p = Art.palette.named("pico8");            // 16 colours, nearest(255,0,77) === 8
+
+// a 16-colour palette of your own: four ramps of four
+var mine = Art.palette.ramps([
+  { from: "202060", to: "f0e0c0", steps: 4 },  // the sky
+  { from: "101820", to: "5a6a78", steps: 4 },  // the stone
+  { from: "301018", to: "c05040", steps: 4 },  // the heat
+  { from: "000000", to: "ffffff", steps: 4 }   // the ink
+], { hueShift: 30, satBoost: 0.15 });
+Art.canvas(64, 64, Art.palette(mine));
+```
+
+| Rule | Why |
+| --- | --- |
+| The ends are exactly the colours you passed | Interpolating and rounding lands one off, and the palette stops matching the rest of the art |
+| One step is a colour, not an empty list | An empty palette makes `nearest()` return `-1` and every draw op silently no-ops |
+| The hue takes the short way round | Red to magenta is 60° backwards, not 300° forwards through green — the long way turns the middle of the ramp green |
+| A grey ramp stays grey | Grey has no hue; interpolating one invents a tint nobody asked for |
+| `hueShift` moves the middle only | The classic warm-highlight, cool-shadow drift, without touching either end |
 
 ## Blob autotiling *(1.2.0)*
 
@@ -102,7 +136,7 @@ missing source, or a copyleft licence this licence cannot carry.
 
 ```
 node test-node.js
-97 passed, 0 failed
+110 passed, 0 failed
 ```
 
 Covers the spec's required cases — a **nearest-neighbour scaling** case, a **dithering pattern** case, a **median-cut** case with a known input, a **sprite-sheet export round-trip**, a **tilemap** case (floor, flood-fill bounds, autotile masks), a **timeline** case (pure `at(t)`, pingpong without repeated endpoints) and a **procedural sprite** case (same seed, same sprite; mirror symmetry; never empty) — plus the palette, every draw op, the bounded delta undo stack, the isometric mapping and the sketch loop. All headless.

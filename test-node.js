@@ -269,6 +269,40 @@ spur.set(1, 1, 1);
 ok("blob: a diagonal spur does not invent a corner", spur.autotile8()[0] === Art.blobIndex(0));
 ok("blob: an empty tile is -1", spur.autotile8()[8] === -1);
 
+/* ---- palettes as data (1.3.0) ---- */
+var pico = Art.palette.named("pico8");
+ok("palette: the named set is PICO-8's 16 base colours",
+   pico.size === 16 && pico.hex(0) === "000000" && pico.hex(15) === "ffccaa");
+ok("palette: every colour is named", Art.palettes.pico8.names.length === 16 && Art.palettes.pico8.names[8] === "red");
+ok("palette: nearest finds PICO-8 red at index 8", pico.nearest(255, 0, 77) === 8);
+ok("palette: an unknown name is null, not a crash", Art.palette.named("nope") === null);
+
+var ramp = Art.palette.ramp("111111", "eeeeee", 4);
+ok("ramp: the ends are exactly the colours asked for", ramp[0] === "111111" && ramp[3] === "eeeeee");
+ok("ramp: the length is the steps asked for", ramp.length === 4);
+ok("ramp: a grey ramp stays grey", (function () {
+  for (var i = 0; i < ramp.length; i++) {
+    var h = ramp[i];
+    if (h.slice(0, 2) !== h.slice(2, 4) || h.slice(2, 4) !== h.slice(4, 6)) return false;
+  }
+  return true;
+})());
+ok("ramp: one step is a colour, not an empty list", Art.palette.ramp("112233", "445566", 1).join() === "112233");
+ok("ramp: zero steps is still one colour", Art.palette.ramp("112233", "445566", 0).length === 1);
+
+var hueRamp = Art.palette.ramp("ff0000", "ff00ff", 3);
+ok("ramp: the hue takes the short way round, not through green",
+   parseInt(hueRamp[1].slice(4, 6), 16) > 100 && parseInt(hueRamp[1].slice(2, 4), 16) < 20, hueRamp[1]);
+
+var shifted = Art.palette.ramp("202060", "f0e0c0", 5, { hueShift: 30, satBoost: 0.15 });
+ok("ramp: a hue shift moves the middle and not the ends",
+   shifted[0] === "202060" && shifted[4] === "f0e0c0" &&
+   shifted[2] !== Art.palette.ramp("202060", "f0e0c0", 5)[2]);
+
+ok("ramp: ramps() flattens several ramps into one palette",
+   Art.palette.ramps([["000000", "ffffff", 3], { from: "ff0000", to: "ffff00", steps: 3 }]).length === 6);
+ok("ramp: a generated palette is a palette", Art.palette(Art.palette.ramps([["000000", "ffffff", 3]])).size === 3);
+
 /* ---- version drift ---- */
 var fs = require("fs");
 var versionFile = fs.readFileSync(require("path").join(__dirname, "VERSION"), "utf8").trim();

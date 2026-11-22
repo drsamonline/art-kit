@@ -16,7 +16,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var Art = { version: "1.2.0" };
+  var Art = { version: "1.3.0" };
 
   function parseHex(s) {
     s = String(s).trim().replace(/^#/, "");
@@ -58,6 +58,134 @@
       }
     };
     return api;
+  };
+
+  /* ------------------------------------------------------------ palettes */
+  /* Colour as data, in two halves.
+
+     THE NAMED SET is one palette whose values are documented, not remembered:
+     PICO-8's 16 base colours, as the PICO-8 wiki lists them. It is here because a
+     16-colour constraint is the single most useful discipline in pixel art, and
+     because every other palette this kit could ship would have to be a copy of
+     someone's PNG — which is exactly what `tools/check-assets.mjs` exists to stop.
+
+     THE RAMP builds the rest. A palette that reads well is not 16 unrelated colours:
+     it is four ramps of four, each with the hue drifting as it lightens, which is the
+     one technique every good palette in the wild shares. Generating it from two
+     anchors keeps the palette yours and the kit free of other people's assets. */
+
+  function rgb2hsl(c) {
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2, d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return { h: h, s: s, l: l };
+  }
+
+  function hsl2rgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    if (!(s > 0)) { var v = Math.round(l * 255); return { r: v, g: v, b: v }; }
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    var m = l - c / 2;
+    var r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+  }
+
+  /* PICO-8's 16 base colours, in index order, as documented by the PICO-8 wiki
+     (pico-8.fandom.com/wiki/Palette). PICO-8 is by Lexaloffle Games. */
+  Art.palettes = {
+    pico8: {
+      id: "pico8",
+      name: "PICO-8",
+      author: "Lexaloffle Games",
+      source: "https://pico-8.fandom.com/wiki/Palette",
+      note: "the 16 base colours of the PICO-8 fantasy console, in index order",
+      names: ["black", "dark-blue", "dark-purple", "dark-green", "brown", "dark-grey",
+              "light-grey", "white", "red", "orange", "yellow", "green",
+              "blue", "lavender", "pink", "light-peach"],
+      colors: ["000000", "1d2b53", "7e2553", "008751", "ab5236", "5f574f",
+               "c2c3c7", "fff1e8", "ff004d", "ffa300", "ffec27", "00e436",
+               "29adff", "83769c", "ff77a8", "ffccaa"]
+    }
+  };
+
+  /** A named palette, ready to draw with — or null when the id is not one of ours. */
+  Art.palette.named = function (id) {
+    var p = Art.palettes[id];
+    if (!p) return null;
+    var api = Art.palette(p.colors);
+    api.id = p.id;
+    api.name = p.name;
+    return api;
+  };
+
+  /* A ramp from one colour to another, in `steps` steps, both ends included.
+
+     Four rules, each one a ramp that looked wrong:
+
+     1. THE ENDS ARE EXACTLY THE COLOURS YOU PASSED. Interpolating and rounding gives
+        you a ramp whose last colour is one off from the one you asked for, and the
+        palette no longer matches the rest of the art.
+     2. ONE STEP IS A COLOUR, NOT AN EMPTY LIST. An empty palette makes `nearest()`
+        return -1 and every draw op silently no-op.
+     3. THE HUE TAKES THE SHORT WAY ROUND. Red (0°) to magenta (300°) is 60° backwards,
+        not 300° forwards through green — the long way turns a red-to-magenta ramp
+        green in the middle.
+     4. A GREY RAMP STAYS GREY. Grey has no meaningful hue, and interpolating "hue" for
+        two colours that have none invents a tint nobody asked for. */
+  Art.palette.ramp = function (from, to, steps, opts) {
+    var o = opts || {};
+    var a = typeof from === "string" ? parseHex(from) : { r: from.r, g: from.g, b: from.b };
+    var b = typeof to === "string" ? parseHex(to) : { r: to.r, g: to.g, b: to.b };
+    var n = steps | 0;
+    if (!(n > 0)) n = 1;
+    if (n === 1) return [toHex(a)];                       // rule 2
+
+    var A = rgb2hsl(a), B = rgb2hsl(b);
+    var dh = B.h - A.h;
+    if (dh > 180) dh -= 360;                              // rule 3
+    else if (dh < -180) dh += 360;
+    var shift = o.hueShift == null ? 0 : o.hueShift;      // degrees, at the midpoint
+    var boost = o.satBoost == null ? 0 : o.satBoost;
+    var grey = A.s < 0.02 && B.s < 0.02;                  // rule 4
+
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (i === 0) { out.push(toHex(a)); continue; }      // rule 1
+      if (i === n - 1) { out.push(toHex(b)); continue; }
+      var t = i / (n - 1);
+      var h = grey ? 0 : A.h + dh * t + shift * Math.sin(Math.PI * t);
+      var s = grey ? 0 : Math.min(1, A.s + (B.s - A.s) * t + boost * Math.sin(Math.PI * t));
+      var l = A.l + (B.l - A.l) * t;
+      out.push(toHex(hsl2rgb(h, s, l)));
+    }
+    return out;
+  };
+
+  /* Several ramps, flattened into one palette. Each spec is { from, to, steps } or
+     [from, to, steps]. Four ramps of four is the classic 16. */
+  Art.palette.ramps = function (specs, opts) {
+    var out = [];
+    (specs || []).forEach(function (s) {
+      var from, to, steps;
+      if (Array.isArray(s)) { from = s[0]; to = s[1]; steps = s[2]; }
+      else { from = s.from; to = s.to; steps = s.steps; }
+      out = out.concat(Art.palette.ramp(from, to, steps, opts));
+    });
+    return out;
   };
 
   /* ------------------------------------------------------------- canvas */

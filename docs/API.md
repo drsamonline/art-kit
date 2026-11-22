@@ -1,6 +1,6 @@
 # art-kit — API reference
 
-**Version 1.2.0.** <div align="center">
+**Version 1.3.0.** <div align="center">
 
 Generated from the source in this repository: every name, argument and
 note below is read out of the kit file, so it cannot describe a function
@@ -12,11 +12,15 @@ Art.palette(...)
 // or: const Art = require('./art-kit.js')
 ```
 
-## The surface (20 entries)
+## The surface (24 entries)
 
 | Name | Arguments | What it does |
 |---|---|---|
 | `Art.palette` | `(input)` | — |
+| `Art.palette.named` | `(id)` | a documented palette by name (`pico8`), or null |
+| `Art.palette.ramp` | `(from, to, steps, opts)` | a hue-shifted ramp, ends exact, `{ hueShift, satBoost }` |
+| `Art.palette.ramps` | `(specs, opts)` | several ramps flattened into one palette |
+| `Art.palettes` | — | the named sets as data, with author, source and colour names |
 | `Art.canvas` | `(w, h, palette, fill)` | — |
 | `Art.scale` | `(canvas, factor)` | nearest-neighbour scaling — the classic trap is smoothing it; we never do |
 | `Art.toRGBA` | `(canvas)` | expand an index canvas to RGBA bytes, for a canvas/ImageData |
