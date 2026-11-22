@@ -1,3 +1,26 @@
+## [1.4.0] — 2026-11-22
+
+**`tools/palette-from-pack.mjs`** — the other half of 1.3.0. The kit ships one
+documented palette and generates the rest, because a list of hex values copied out of
+somebody's PNG by hand is a list nobody can check. This reads the pack you downloaded,
+on your machine, and writes the JSON with its provenance attached.
+
+- PNG (8-bit, non-interlaced) via `zlib` inflate and the five scanline filters — no
+  dependencies, the same rule as the kit itself — plus the text palette formats `.hex`,
+  `.gpl` and `.pal`.
+- Counts pixels, so `--top 16` is what the pack actually looks like rather than the
+  first 16 colours it happens to meet; `--all` for every distinct colour; `--js` for a
+  paste-ready `Art.palettes` literal; `--out` to write it.
+- A fully transparent pixel is not a colour. An unstated author or licence is written
+  as `unknown`, never guessed — which is what `tools/check-assets.mjs` then refuses.
+
+### Verified
+- 8 new assertions, **118 total, 0 failed**: the three colours of a fixture PNG in
+  frequency order, provenance recorded, `unknown` for what was not stated, `--top`,
+  the alpha skip, the `--js` literal, and a generated palette being a real palette.
+- The two fixture PNGs are declared in `ASSETS.json` as `own`, so the asset gate covers
+  the tool's own test data.
+
 ## [1.3.0] — 2026-11-22
 
 **Palettes as data.** One documented set, and a generator for the rest.

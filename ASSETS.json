@@ -60,6 +60,20 @@
       "source": "own",
       "licence": "own",
       "author": "Dr Sohil Momin"
+    },
+    {
+      "path": "tools/fixtures/alpha-skip.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "test fixture generated for tools/palette-from-pack.mjs"
+    },
+    {
+      "path": "tools/fixtures/three-colours.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "test fixture generated for tools/palette-from-pack.mjs"
     }
   ]
 }

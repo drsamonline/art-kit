@@ -16,7 +16,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var Art = { version: "1.3.0" };
+  var Art = { version: "1.4.0" };
 
   function parseHex(s) {
     s = String(s).trim().replace(/^#/, "");

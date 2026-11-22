@@ -1,6 +1,6 @@
 # art-kit — API reference
 
-**Version 1.3.0.** <div align="center">
+**Version 1.4.0.** <div align="center">
 
 Generated from the source in this repository: every name, argument and
 note below is read out of the kit file, so it cannot describe a function

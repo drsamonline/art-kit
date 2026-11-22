@@ -72,6 +72,27 @@ Art.canvas(64, 64, Art.palette(mine));
 | A grey ramp stays grey | Grey has no hue; interpolating one invents a tint nobody asked for |
 | `hueShift` moves the middle only | The classic warm-highlight, cool-shadow drift, without touching either end |
 
+### Bringing a pack's palette in
+
+A palette copied out of a PNG by hand is a list of numbers nobody can check. This reads
+the pack you actually downloaded, on your machine, and writes the JSON with its
+provenance attached:
+
+```
+node tools/palette-from-pack.mjs --from ~/packs/kenney-platformer \
+  --name "Kenney Platformer" --author "Kenney" --licence CC0-1.0 \
+  --source https://kenney.nl/assets/pixel-platformer --top 16 --out palette.json
+```
+
+Reads PNG (8-bit, non-interlaced) and the text formats `.hex`, `.gpl`, `.pal`, counting
+pixels so the palette is what the pack actually looks like. `--all` for every distinct
+colour, `--top N` for the N most used, `--js` for a literal you can paste into
+`Art.palettes`. No dependencies — the decoder is inflate and the five scanline filters.
+
+The reader states provenance it cannot know as `unknown`, never as a guess: an unstated
+licence is `unknown`, which is exactly what `tools/check-assets.mjs` refuses to let into
+a repository.
+
 ## Blob autotiling *(1.2.0)*
 
 The 4-bit mask answers "which of my four sides touch me". A tileset with rounded
@@ -136,7 +157,7 @@ missing source, or a copyleft licence this licence cannot carry.
 
 ```
 node test-node.js
-110 passed, 0 failed
+118 passed, 0 failed
 ```
 
 Covers the spec's required cases — a **nearest-neighbour scaling** case, a **dithering pattern** case, a **median-cut** case with a known input, a **sprite-sheet export round-trip**, a **tilemap** case (floor, flood-fill bounds, autotile masks), a **timeline** case (pure `at(t)`, pingpong without repeated endpoints) and a **procedural sprite** case (same seed, same sprite; mirror symmetry; never empty) — plus the palette, every draw op, the bounded delta undo stack, the isometric mapping and the sketch loop. All headless.

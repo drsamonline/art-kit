@@ -303,6 +303,34 @@ ok("ramp: ramps() flattens several ramps into one palette",
    Art.palette.ramps([["000000", "ffffff", 3], { from: "ff0000", to: "ffff00", steps: 3 }]).length === 6);
 ok("ramp: a generated palette is a palette", Art.palette(Art.palette.ramps([["000000", "ffffff", 3]])).size === 3);
 
+/* ---- the pack reader (1.4.0) ---- */
+const { execFileSync } = require("child_process");
+const pathJoin = require("path").join;
+function runPackTool(args) {
+  return execFileSync(process.execPath, [pathJoin(__dirname, "tools", "palette-from-pack.mjs")].concat(args),
+    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+}
+const three = pathJoin(__dirname, "tools", "fixtures", "three-colours.png");
+
+const packOut = JSON.parse(runPackTool(["--from", three, "--top", "8", "--name", "Fixture", "--licence", "CC0-1.0", "--source", "local"]));
+ok("pack: the reader finds the colours in a PNG", packOut.colors.join() === "00ff00,ff0000,0000ff", packOut.colors.join());
+ok("pack: colours are ordered by how much of the image they are", packOut.colors[0] === "00ff00");
+ok("pack: the provenance is recorded with the colours",
+   packOut.name === "Fixture" && packOut.licence === "CC0-1.0" && packOut.source === "local");
+ok("pack: an unstated author and licence are 'unknown', not a guess",
+   JSON.parse(runPackTool(["--from", three])).licence === "unknown");
+
+const two = JSON.parse(runPackTool(["--from", three, "--top", "2"]));
+ok("pack: --top limits the palette", two.colors.length === 2 && /^2 of 3/.test(two.note));
+
+const alpha = JSON.parse(runPackTool(["--from", pathJoin(__dirname, "tools", "fixtures", "alpha-skip.png"), "--all"]));
+ok("pack: a fully transparent pixel is not a colour", alpha.colors.length === 2 && alpha.colors.indexOf("ffffff") === -1);
+
+const jsLiteral = runPackTool(["--from", three, "--js", "--name", "Fixture"]);
+ok("pack: --js emits a paste-ready Art.palettes literal", jsLiteral.indexOf('Art.palettes["fixture"]') === 0 || jsLiteral.indexOf('Art.palettes["fixture"]') === 2);
+
+ok("pack: a generated palette is a real palette", Art.palette(packOut.colors).size === 3);
+
 /* ---- version drift ---- */
 var fs = require("fs");
 var versionFile = fs.readFileSync(require("path").join(__dirname, "VERSION"), "utf8").trim();
